@@ -11,3 +11,16 @@ dim(provided_counts)
 head(provided_counts[, 1:6])
 head(meta_16)
 ```
+
+```{r load-featurecounts}
+fc_raw <- read.delim("../../3ND/results/06_counts/gene_counts.txt",
+                     comment.char = "#", check.names = FALSE)
+
+fc <- fc_raw[, c(1, 7:10)]
+colnames(fc) <- c("ensembl_id", gsub(".*/|\\.bam$", "", colnames(fc)[-1]))
+fc$ensembl_id <- sub("\\..*", "", fc$ensembl_id)
+
+dim(fc)
+head(fc)
+```
+
