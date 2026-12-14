@@ -24,3 +24,18 @@ dim(fc)
 head(fc)
 ```
 
+```{r load-kallisto}
+srr_hw3 <- meta_16$srr[toupper(meta_16$in_hw3) == "TRUE"]
+kal_files <- file.path("../../3ND/results/07_kallisto", srr_hw3, "abundance.tsv")
+
+counts <- sapply(setNames(kal_files, srr_hw3), function(f) read.delim(f)$est_counts)
+
+ids <- read.delim(kal_files[1])$target_id
+genes <- sub("\\..*", "", sapply(strsplit(ids, "|", fixed = TRUE), `[`, 2))
+
+kal <- as.data.frame(round(rowsum(counts, genes)))
+kal$ensembl_id <- rownames(kal)
+
+dim(kal)
+head(kal)
+```
