@@ -12,3 +12,5 @@ results/04_index/
 results/05_alignment/
 results/09_deeptools/*.npz
 log.txt
+DEG_data_lung_V1.tsv
+*.rds
