@@ -1,0 +1,13 @@
+---
+title: "RNA-seq Differential Expression and Functional Analysis"
+output: html_document
+---
+
+```{r load-provided}
+provided_counts <- read.delim("../DEG_data_lung_V1.tsv", check.names = FALSE)
+meta_16 <- read.csv("samples_metadata.csv", stringsAsFactors = FALSE)
+
+dim(provided_counts)
+head(provided_counts[, 1:6])
+head(meta_16)
+```
