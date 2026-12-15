@@ -159,3 +159,18 @@ vst_mat <- assay(vst_24)
 dim(vst_mat)
 
 ```
+
+```{r pca, fig.width=8, fig.height=5}
+
+pca_data <- plotPCA(vst_24, intgroup = c("donor", "condition", "method"), returnData = TRUE)
+percentVar <- round(100 * attr(pca_data, "percentVar"))
+
+ggplot(pca_data, aes(x = PC1, y = PC2, color = donor, shape = method)) +
+  geom_point(size = 3.5, alpha = 0.85) +
+  xlab(paste0("PC1: ", percentVar[1], "% variance")) +
+  ylab(paste0("PC2: ", percentVar[2], "% variance")) +
+  labs(title = "PCA of 24 Samples Across Quantification Methods",
+       color = "Donor", shape = "Method") +
+  theme_minimal()
+
+```
