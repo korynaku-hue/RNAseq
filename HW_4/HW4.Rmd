@@ -188,3 +188,22 @@ pheatmap(cor_mat,
          main = "Sample-to-Sample Correlation")
 
 ```
+
+```{r DSeq2-analysis}
+
+idx_16 <- meta_24$method == "provided"
+counts_16 <- counts_24[, idx_16]
+meta_16_deg <- meta_24[idx_16, ]
+
+meta_16_deg$condition <- factor(meta_16_deg$condition, 
+                                levels = c("Control", "Albuterol", "Dexamethasone", "Albuterol_Dexamethasone"))
+meta_16_deg$donor <- factor(meta_16_deg$donor)
+
+dds_16 <- DESeqDataSetFromMatrix(countData = counts_16,
+                                 colData = meta_16_deg,
+                                 design = ~ donor + condition)
+
+dds16 <- dds_16[rowSums(counts(dds_16)) >= 10, ]
+resultsNames(dds16)
+
+```
