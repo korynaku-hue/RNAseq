@@ -124,3 +124,23 @@ top_overlap <- c(
 top_overlap
 
 ```
+
+```{r metrics-plot, fig.width=9, fig.height=4}
+
+library(ggplot2)
+
+df_plot <- rbind(
+  data.frame(srr = meta_shared$srr, method = meta_shared$method,
+             metric = "Library size (millions)", value = meta_shared$library_size / 1e6),
+  data.frame(srr = meta_shared$srr, method = meta_shared$method,
+             metric = "Expressed genes", value = meta_shared$expressed_genes)
+)
+
+ggplot(df_plot, aes(x = srr, y = value, fill = method)) +
+  geom_col(position = "dodge") +
+  facet_wrap(~ metric, scales = "free_y") +
+  labs(title = "Quantification Method Comparison",
+       x = "Sample", y = "Value", fill = "Method") +
+  theme_minimal() + theme(axis.text.x = element_text(angle = 30, hjust = 1))
+
+```
