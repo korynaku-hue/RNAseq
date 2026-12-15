@@ -3,10 +3,24 @@ title: "RNA-seq Differential Expression and Functional Analysis"
 output: html_document
 ---
 
+## 1. Load the provided count data and metadata for the 16 samples.
+
+```{r settings}
+counts_file    <- "../DEG_data_lung_V1.tsv"
+meta_file      <- "samples_metadata.csv"
+fc_file        <- "../../3ND/results/06_counts/gene_counts.txt"
+kal_dir        <- "../../3ND/results/07_kallisto"
+
+ref_group      <- "Control"
+main_treatment <- "Dexamethasone"
+padj_cutoff    <- 0.05
+lfc_cutoff     <- 1
+```
+
 ```{r load-provided}
 
-provided_counts <- read.delim("../DEG_data_lung_V1.tsv", check.names = FALSE)
-meta_16 <- read.csv("samples_metadata.csv", stringsAsFactors = FALSE)
+provided_counts <- read.delim(counts_file, check.names = FALSE)
+meta_16 <- read.csv(meta_file, stringsAsFactors = FALSE)
 
 dim(provided_counts)
 head(provided_counts[, 1:6])
@@ -33,10 +47,10 @@ dim(prov_clean)
 
 
 ```{r load-featurecounts}
-fc_raw <- read.delim("../../3ND/results/06_counts/gene_counts.txt",
+fc_raw <- read.delim(fc_file,
                      comment.char = "#", check.names = FALSE)
 
-fc <- fc_raw[, c(1, 7:10)]
+fc <- fc_raw[, c(1, 7:ncol(fc_raw))]
 colnames(fc) <- c("ensembl_id", gsub(".*/|\\.bam$", "", colnames(fc)[-1]))
 fc <- fc[!grepl("_PAR_Y$", fc$ensembl_id), ]
 fc$ensembl_id <- sub("\\..*", "", fc$ensembl_id)
@@ -50,7 +64,7 @@ head(fc)
 library(tximport)
 
 srr_hw3 <- meta_16$srr[toupper(meta_16$in_hw3) == "TRUE"]
-kal_files <- file.path("../../3ND/results/07_kallisto", srr_hw3, "abundance.tsv")
+kal_files <- file.path(kal_dir, srr_hw3, "abundance.tsv")
 
 ids <- read.delim(kal_files[1])$target_id
 genes <- sub("\\..*", "", sapply(strsplit(ids, "|", fixed = TRUE), `[`, 2))
@@ -88,7 +102,7 @@ rownames(merged_df) <- merged_df$ensembl_id
 counts_24 <- merged_df[, -1]
 
 dim(counts_24)
-head(counts_24[, c("SRR1039512_provided", "SRR1039512_fc", "SRR1039512_kal")])
+head(counts_24[, 1:6])
 ```
 
 ```{r metadata-24}
@@ -208,14 +222,15 @@ pheatmap(cor_mat,
 
 ```
 
+## 2. Differential Expression Analysis Using DESeq2
+
 ```{r DSeq2-analysis}
 
 idx_16 <- meta_24$method == "provided"
 counts_16 <- counts_24[, idx_16]
 meta_16_deg <- meta_24[idx_16, ]
 
-meta_16_deg$condition <- factor(meta_16_deg$condition, 
-                                levels = c("Control", "Albuterol", "Dexamethasone", "Albuterol_Dexamethasone"))
+meta_16_deg$condition <- relevel(factor(meta_16_deg$condition), ref = ref_group)
 meta_16_deg$donor <- factor(meta_16_deg$donor)
 
 dds_16 <- DESeqDataSetFromMatrix(countData = counts_16,
@@ -229,9 +244,9 @@ resultsNames(dds_16)
 ```
 
 ```{r deg-results}
-res_albuterol <- results(dds_16, name = "condition_Albuterol_vs_Control")
-res_dexamethasone <- results(dds_16, name = "condition_Dexamethasone_vs_Control")
-res_both <- results(dds_16, name = "condition_Albuterol_Dexamethasone_vs_Control")
+res_albuterol <- results(dds_16, name = paste0("condition_", "Albuterol_vs_", ref_group))
+res_dexamethasone <- results(dds_16, name = paste0("condition_", main_treatment, "_vs_", ref_group))
+res_both <- results(dds_16, name = paste0("condition_", "Albuterol_", main_treatment, "_vs_", ref_group))
 
 prepare_deg_df <- function(res_object) {
   deg_df <- as.data.frame(res_object)
@@ -247,15 +262,15 @@ deg_both <- prepare_deg_df(res_both)
 
 deg_summary <- data.frame(
   Comparison = c("Albuterol vs Control", "Dexamethasone vs Control", "Both vs Control"),
-  Total_DEGs = c(sum(deg_albuterol$padj < 0.05, na.rm = TRUE),
-                 sum(deg_dexamethasone$padj < 0.05, na.rm = TRUE),
-                 sum(deg_both$padj < 0.05, na.rm = TRUE)),
-  Upregulated = c(sum(deg_albuterol$log2FoldChange > 0 & deg_albuterol$padj < 0.05, na.rm = TRUE),
-                  sum(deg_dexamethasone$log2FoldChange > 0 & deg_dexamethasone$padj < 0.05, na.rm = TRUE),
-                  sum(deg_both$log2FoldChange > 0 & deg_both$padj < 0.05, na.rm = TRUE)),
-  Downregulated = c(sum(deg_albuterol$log2FoldChange < 0 & deg_albuterol$padj < 0.05, na.rm = TRUE),
-                    sum(deg_dexamethasone$log2FoldChange < 0 & deg_dexamethasone$padj < 0.05, na.rm = TRUE),
-                    sum(deg_both$log2FoldChange < 0 & deg_both$padj < 0.05, na.rm = TRUE))
+  Total_DEGs = c(sum(deg_albuterol$padj < padj_cutoff, na.rm = TRUE),
+                 sum(deg_dexamethasone$padj < padj_cutoff, na.rm = TRUE),
+                 sum(deg_both$padj < padj_cutoff, na.rm = TRUE)),
+  Upregulated = c(sum(deg_albuterol$log2FoldChange > 0 & deg_albuterol$padj < padj_cutoff, na.rm = TRUE),
+                  sum(deg_dexamethasone$log2FoldChange > 0 & deg_dexamethasone$padj < padj_cutoff, na.rm = TRUE),
+                  sum(deg_both$log2FoldChange > 0 & deg_both$padj < padj_cutoff, na.rm = TRUE)),
+  Downregulated = c(sum(deg_albuterol$log2FoldChange < 0 & deg_albuterol$padj < padj_cutoff, na.rm = TRUE),
+                    sum(deg_dexamethasone$log2FoldChange < 0 & deg_dexamethasone$padj < padj_cutoff, na.rm = TRUE),
+                    sum(deg_both$log2FoldChange < 0 & deg_both$padj < padj_cutoff, na.rm = TRUE))
 )
 deg_summary
 
@@ -271,9 +286,12 @@ deg_both$Comparison <- "Albuterol + Dexamethasone vs Control"
 volcano_df <- rbind(deg_albuterol, deg_dexamethasone, deg_both)
 volcano_df <- volcano_df[!is.na(volcano_df$padj), ]
 
+up_label <- paste0("Up (padj < ", padj_cutoff, " & log2FC > ", lfc_cutoff, ")")
+down_label <- paste0("Down (padj < ", padj_cutoff, " & log2FC < -", lfc_cutoff, ")")
+
 volcano_df$Direction <- "Not Significant"
-volcano_df$Direction[volcano_df$padj < 0.05 & volcano_df$log2FoldChange > 1] <- "Up (padj < 0.05 & log2FC > 1)"
-volcano_df$Direction[volcano_df$padj < 0.05 & volcano_df$log2FoldChange < -1] <- "Down (padj < 0.05 & log2FC < -1)"
+volcano_df$Direction[volcano_df$padj < padj_cutoff & volcano_df$log2FoldChange > lfc_cutoff] <- up_label
+volcano_df$Direction[volcano_df$padj < padj_cutoff & volcano_df$log2FoldChange < -lfc_cutoff] <- down_label
 
 volcano_df$Comparison <- factor(volcano_df$Comparison,
                                 levels = c("Albuterol vs Control", "Dexamethasone vs Control",
@@ -282,11 +300,10 @@ volcano_df$Comparison <- factor(volcano_df$Comparison,
 ggplot(volcano_df, aes(x = log2FoldChange, y = -log10(padj), color = Direction)) +
   geom_point(alpha = 0.5, size = 1.5) +
   facet_wrap(~ Comparison) +
-  scale_color_manual(values = c("Down (padj < 0.05 & log2FC < -1)" = "#2b8cbe",
-                                "Not Significant" = "grey75",
-                                "Up (padj < 0.05 & log2FC > 1)" = "#e34a33")) +
-  geom_vline(xintercept = c(-1, 1), linetype = "dashed", color = "grey40") +
-  geom_hline(yintercept = -log10(0.05), linetype = "dashed", color = "grey40") +
+  scale_color_manual(values = setNames(c("#2b8cbe", "grey75", "#e34a33"),
+                                        c(down_label, "Not Significant", up_label))) +
+  geom_vline(xintercept = c(-lfc_cutoff, lfc_cutoff), linetype = "dashed", color = "grey40") +
+  geom_hline(yintercept = -log10(padj_cutoff), linetype = "dashed", color = "grey40") +
   labs(title = "Volcano Plots of Differential Expression accross Treatments",
        x = "Log2 Fold Change", y = "-Log10 Adjusted P-value") +
   theme_minimal() +
@@ -299,7 +316,8 @@ ggplot(volcano_df, aes(x = log2FoldChange, y = -log10(padj), color = Direction))
 top_30 <- head(deg_dexamethasone,30)
 matrix_top_30 <- vst_mat[top_30$ensembl_id, rownames(meta_16_deg)]
 
-rownames(matrix_top_30) <- ifelse(is.na(top_30$symbol), top_30$ensembl_id, top_30$symbol)
+rownames(matrix_top_30) <- ifelse(is.na(top_30$symbol) | duplicated(top_30$symbol),
+                                   top_30$ensembl_id, top_30$symbol)
 ann_16 <- meta_16_deg[, c("condition", "donor")]
 
 pheatmap(matrix_top_30,
@@ -310,13 +328,15 @@ pheatmap(matrix_top_30,
 
 ```
 
+## 3. Functional Enrichment Analysis using GO and KEGG
+
 ```{r enrichment-analysis}
 
 library(clusterProfiler)
 
 sign_genes <- deg_dexamethasone$ensembl_id[!is.na(deg_dexamethasone$padj) &
-                                                         deg_dexamethasone$padj < 0.05 &
-                                                         abs(deg_dexamethasone$log2FoldChange) > 1]
+                                                         deg_dexamethasone$padj < padj_cutoff &
+                                                         abs(deg_dexamethasone$log2FoldChange) > lfc_cutoff]
 
 sign_entrez <- na.omit(mapIds(org.Hs.eg.db, keys = sign_genes,
                               column = "ENTREZID", keytype = "ENSEMBL", multiVals = "first"))
@@ -328,13 +348,13 @@ ego_bp <- enrichGO(gene = sign_entrez,
                    OrgDb = org.Hs.eg.db,
                    ont = "BP",
                    pAdjustMethod = "BH",
-                   pvalueCutoff = 0.05,
+                   pvalueCutoff = padj_cutoff,
                    readable = TRUE)
 
 ekegg <- enrichKEGG(gene = sign_entrez,
                   universe = bg_entrez,
                   organism = "hsa",
-                  pvalueCutoff = 0.05)
+                  pvalueCutoff = padj_cutoff)
 
 head(as.data.frame(ego_bp)[, c("ID", "Description", "GeneRatio", "p.adjust")], 8)
 head(as.data.frame(ekegg)[, c("ID", "Description", "GeneRatio", "p.adjust")], 8)
