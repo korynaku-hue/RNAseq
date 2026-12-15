@@ -226,7 +226,7 @@ pheatmap(cor_mat,
 
 ```{r DSeq2-analysis}
 
-idx_16 <- meta_24$method == "provided"
+idx_16 <- meta_24$method == "provided" & meta_24$condition %in% c("Control", "Dexamethasone")
 counts_16 <- counts_24[, idx_16]
 meta_16_deg <- meta_24[idx_16, ]
 
@@ -306,7 +306,7 @@ pheatmap(matrix_top_30,
          annotation_col = ann_16,
          show_colnames = FALSE,
          main = "Top 30 DEGs in Dexamethasone vs Control")
-         
+
 ```
 
 ```{r gene-expression-boxplot, fig.width=9, fig.height=4}
@@ -330,7 +330,7 @@ ggplot(gene_plot_df, aes(x = Condition, y = Expression, fill = Condition)) +
   theme(axis.text.x = element_text(angle = 25, hjust = 1), legend.position = "none")
 ```
 
-## 3. Functional Enrichment Analysis using GO and KEGG
+## 3. Functional Enrichment Analysis using GO and MSigDB Hallmark Gene Sets 
 
 ```{r enrichment-analysis}
 
@@ -353,13 +353,7 @@ ego_bp <- enrichGO(gene = sign_entrez,
                    pvalueCutoff = padj_cutoff,
                    readable = TRUE)
 
-ekegg <- enrichKEGG(gene = sign_entrez,
-                  universe = bg_entrez,
-                  organism = "hsa",
-                  pvalueCutoff = padj_cutoff)
-
 head(as.data.frame(ego_bp)[, c("ID", "Description", "GeneRatio", "p.adjust")], 8)
-head(as.data.frame(ekegg)[, c("ID", "Description", "GeneRatio", "p.adjust")], 8)
 
 ```
 
@@ -367,7 +361,6 @@ head(as.data.frame(ekegg)[, c("ID", "Description", "GeneRatio", "p.adjust")], 8)
 
 dotplot(ego_bp, showCategory = 15, font.size = 10, title = "GO Biological Process (Dexamethasone DEGs)")
 barplot(ego_bp, showCategory = 15, font.size = 10, title = "GO Biological Process - Barplot (Dexamethasone DEGs)")
-dotplot(ekegg, showCategory = 15, font.size = 10, title = "KEGG Pathways (Dexamethasone DEGs)")
 
 ```
 
@@ -428,6 +421,5 @@ write.csv(deg_dexamethasone, "DEG_dexamethasone_vs_control.csv", row.names = FAL
 write.csv(as.data.frame(ego_bp), "ORA_GO_BP_all.csv", row.names = FALSE)
 write.csv(as.data.frame(ego_up), "ORA_GO_BP_upregulated.csv", row.names = FALSE)
 write.csv(as.data.frame(ego_down), "ORA_GO_BP_downregulated.csv", row.names = FALSE)
-write.csv(as.data.frame(ekegg), "ORA_KEGG_all.csv", row.names = FALSE)
 write.csv(as.data.frame(gsea_res), "GSEA_Hallmark.csv", row.names = FALSE)
 ```
