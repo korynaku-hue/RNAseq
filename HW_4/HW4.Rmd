@@ -93,3 +93,34 @@ stopifnot(identical(rownames(meta_24), colnames(counts_24)))
 meta_24
 
 ```
+
+```{r method-metrics}
+
+shared_idx <- meta_24$srr %in% srr_hw3
+counts_shared <- counts_24[, shared_idx]
+meta_shared <- meta_24[shared_idx, ]
+
+meta_shared$library_size <- colSums(counts_shared)
+meta_shared$expressed_genes <- colSums(counts_shared > 0)
+
+meta_shared <- meta_shared[order(meta_shared$srr, meta_shared$method), ]
+meta_shared[, c("srr", "donor", "condition", "method", "library_size", "expressed_genes")]
+
+top_n <- 500
+cols_prov <- meta_shared$sample_method[meta_shared$method == "provided"]
+cols_fc   <- meta_shared$sample_method[meta_shared$method == "fc"]
+cols_kal  <- meta_shared$sample_method[meta_shared$method == "kal"]
+
+top_prov <- names(sort(rowMeans(counts_shared[, cols_prov]), decreasing = TRUE))[1:top_n]
+top_fc   <- names(sort(rowMeans(counts_shared[, cols_fc]), decreasing = TRUE))[1:top_n]
+top_kal  <- names(sort(rowMeans(counts_shared[, cols_kal]), decreasing = TRUE))[1:top_n]
+
+top_overlap <- c(
+  provided_vs_fc  = length(intersect(top_prov, top_fc)),
+  provided_vs_kal = length(intersect(top_prov, top_kal)),
+  fc_vs_kal       = length(intersect(top_fc, top_kal)),
+  all_three       = length(Reduce(intersect, list(top_prov, top_fc, top_kal)))
+)
+top_overlap
+
+```
