@@ -144,3 +144,18 @@ ggplot(df_plot, aes(x = srr, y = value, fill = method)) +
   theme_minimal() + theme(axis.text.x = element_text(angle = 30, hjust = 1))
 
 ```
+
+```{r normalise}
+library(DESeq2)
+
+dds_24 <- DESeqDataSetFromMatrix(countData = counts_24,
+                                 colData = meta_24,
+                                 design = ~ 1)
+dds_24 <- dds_24[rowSums(counts(dds_24)) >= 10, ]
+
+vst_24 <- vst(dds_24, blind = TRUE)
+vst_mat <- assay(vst_24)
+
+dim(vst_mat)
+
+```
