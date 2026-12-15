@@ -261,3 +261,36 @@ deg_summary
 
 head(deg_dexamethasone[, c("ensembl_id", "symbol", "log2FoldChange", "padj")], 10)
 ```
+
+```{r volcano-plot, fig.width=8, fig.height=6}
+
+deg_albuterol$Comparison <- "Albuterol vs Control"
+deg_dexamethasone$Comparison <- "Dexamethasone vs Control"
+deg_both$Comparison <- "Albuterol + Dexamethasone vs Control"
+
+volcano_df <- rbind(deg_albuterol, deg_dexamethasone, deg_both)
+volcano_df <- volcano_df[!is.na(volcano_df$padj), ]
+
+volcano_df$Direction <- "Not Significant"
+volcano_df$Direction[volcano_df$padj < 0.05 & volcano_df$log2FoldChange > 1] <- "Up (padj < 0.05 & log2FC > 1)"
+volcano_df$Direction[volcano_df$padj < 0.05 & volcano_df$log2FoldChange < -1] <- "Down (padj < 0.05 & log2FC < -1)"
+
+volcano_df$Comparison <- factor(volcano_df$Comparison,
+                                levels = c("Albuterol vs Control", "Dexamethasone vs Control",
+                                            "Albuterol + Dexamethasone vs Control"))
+
+ggplot(volcano_df, aes(x = log2FoldChange, y = -log10(padj), color = Direction)) +
+  geom_point(alpha = 0.5, size = 1.5) +
+  facet_wrap(~ Comparison) +
+  scale_color_manual(values = c("Down (padj < 0.05 & log2FC < -1)" = "#2b8cbe",
+                                "Not Significant" = "grey75",
+                                "Up (padj < 0.05 & log2FC > 1)" = "#e34a33")) +
+  geom_vline(xintercept = c(-1, 1), linetype = "dashed", color = "grey40") +
+  geom_hline(yintercept = -log10(0.05), linetype = "dashed", color = "grey40") +
+  labs(title = "Volcano Plots of Differential Expression accross Treatments",
+       x = "Log2 Fold Change", y = "-Log10 Adjusted P-value") +
+  theme_minimal() +
+  theme(legend.position = "bottom")
+
+
+```
