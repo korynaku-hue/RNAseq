@@ -413,6 +413,7 @@ if (nrow(as.data.frame(ego_up)) > 0) {
 if (nrow(as.data.frame(ego_down)) > 0) {
   print(dotplot(ego_down, showCategory = 12, font.size = 10, title = "GO BP - Downregulated DEGs"))
 }
+```
 
 ```{r gsea-hallmark, fig.width=9, fig.height=6}
 library(msigdbr)
