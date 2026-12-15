@@ -306,8 +306,9 @@ pheatmap(matrix_top_30,
          annotation_col = ann_16,
          show_colnames = FALSE,
          main = "Top 30 DEGs in Dexamethasone vs Control")
-
+         
 ```
+
 ```{r gene-expression-boxplot, fig.width=9, fig.height=4}
 top3_df <- head(deg_dexamethasone[!is.na(deg_dexamethasone$symbol), ], 3)
 expr_sub <- vst_mat[top3_df$ensembl_id, rownames(meta_16_deg), drop = FALSE]
