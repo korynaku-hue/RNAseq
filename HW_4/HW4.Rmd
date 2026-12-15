@@ -38,7 +38,8 @@ genes <- sub("\\..*", "", sapply(strsplit(ids, "|", fixed = TRUE), `[`, 2))
 tx2gene <- data.frame(TXNAME = ids, GENEID = genes)
 
 txi <- tximport(setNames(kal_files, srr_hw3), type = "kallisto",
-                tx2gene = tx2gene, countsFromAbundance = "lengthScaledTPM")
+                tx2gene = tx2gene, countsFromAbundance = "lengthScaledTPM",
+                dropInfReps = TRUE)
 
 kal <- as.data.frame(round(txi$counts))
 kal$ensembl_id <- rownames(kal)
