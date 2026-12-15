@@ -292,5 +292,21 @@ ggplot(volcano_df, aes(x = log2FoldChange, y = -log10(padj), color = Direction))
   theme_minimal() +
   theme(legend.position = "bottom")
 
+```
+
+```{r deg-heatmap, fig.width=9, fig.height=7}
+
+top_30 <- head(deg_dexamethasone,30)
+matrix_top_30 <- vst_mat[top_30$ensembl_id, rownames(meta_16_deg)]
+
+rownames(matrix_top_30) <- ifelse(is.na(top_30$symbol), top_30$ensembl_id, top_30$symbol)
+ann_16 <- meta_16_deg[, c("condition", "donor")]
+
+pheatmap(matrix_top_30,
+         scale = "row",
+         annotation_col = ann_16,
+         show_colnames = FALSE,
+         main = "Top 30 DEGs in Dexamethasone vs Control")
+
 
 ```
