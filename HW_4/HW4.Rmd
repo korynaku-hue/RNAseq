@@ -23,7 +23,6 @@ provided_counts <- read.delim(counts_file, check.names = FALSE)
 meta_16 <- read.csv(meta_file, stringsAsFactors = FALSE)
 
 dim(provided_counts)
-head(provided_counts[, 1:6])
 head(meta_16)
 ```
 
@@ -56,7 +55,6 @@ fc <- fc[!grepl("_PAR_Y$", fc$ensembl_id), ]
 fc$ensembl_id <- sub("\\..*", "", fc$ensembl_id)
 
 dim(fc)
-head(fc)
 ```
 
 ```{r load-kallisto}
@@ -78,7 +76,6 @@ kal <- as.data.frame(round(txi$counts))
 kal$ensembl_id <- rownames(kal)
 
 dim(kal)
-head(kal)
 ```
 
 ```{r merge-counts}
@@ -102,7 +99,6 @@ rownames(merged_df) <- merged_df$ensembl_id
 counts_24 <- merged_df[, -1]
 
 dim(counts_24)
-head(counts_24[, 1:6])
 ```
 
 ```{r metadata-24}
@@ -178,6 +174,31 @@ ggplot(df_plot, aes(x = srr, y = value, fill = method)) +
 
 ```
 
+### Data Integration and Quantification Method Comparison
+
+After mapping Entrez IDs to Ensembl IDs and summing duplicates,
+the provided dataset kept 28,187 genes across 16 samples.
+Merging it with the 4 HW3 samples from featureCounts and kallisto
+gave 28,136 common genes across 24 profiles (16 provided, 4 fc,
+4 kal).
+
+Comparing the 4 shared samples across methods (Quantification
+Method Comparison plot):
+
+* Library size: SRR1039512 and SRR1039522 match well across
+  methods (23.1M–25.8M). However, fc and kal have fewer reads
+  than provided in SRR1039513 (13.9M and 15.2M vs 38.4M) and
+  SRR1039520 (17.4M and 19.1M vs 30.8M) due to incomplete FASTQ
+  downloads in HW3. Overall, fc gives the lowest counts because
+  it drops multi-mapping reads.
+* Expressed genes: Detected genes (counts > 0) are consistent
+  within each method: 19,140–19,357 (provided), 18,338–19,542
+  (kal), and 17,121–18,153 (fc), with fc detecting ~1,000–1,400
+  fewer genes since it excludes multi-mappers.
+* Top 500 genes: Ranking by mean expression shows strong
+  agreement, with 447/500 (89.4%) shared across all three methods
+  (provided vs fc: 463; provided vs kal: 473; fc vs kal: 457).
+
 ```{r normalise}
 library(DESeq2)
 
@@ -221,6 +242,19 @@ pheatmap(cor_mat,
          main = "Sample-to-Sample Correlation")
 
 ```
+
+After filtering (`rowSums >= 10`), 20,323 genes remained for
+VST normalization.
+
+* Clustering & PCA: PC1 explains 61% and PC2 explains 17% of the
+  variance. Samples cluster mainly by quantification method
+  (`provided`, `fc`, `kal`), and secondarily by donor.
+* Correlation: Sample correlations are high ($r = 0.94$–$1.00$),
+  grouping by method first and then by treatment and donor within
+  `provided`.
+* Outliers & quality: There are no outliers. Different methods add
+  technical shifts (so DEG analysis uses only `provided`), but high
+  correlations show consistent data quality.
 
 ## 2. Differential Expression Analysis Using DESeq2
 
@@ -310,7 +344,7 @@ pheatmap(matrix_top_30,
 ```
 
 ```{r gene-expression-boxplot, fig.width=9, fig.height=4}
-top3_df <- head(deg_dexamethasone[!is.na(deg_dexamethasone$symbol), ], 3)
+top3_df <- deg_dexamethasone[deg_dexamethasone$symbol %in% c("DUSP1", "PER1", "FKBP5"), ]
 expr_sub <- vst_mat[top3_df$ensembl_id, rownames(meta_16_deg), drop = FALSE]
 rownames(expr_sub) <- top3_df$symbol
 
@@ -324,11 +358,41 @@ ggplot(gene_plot_df, aes(x = Condition, y = Expression, fill = Condition)) +
   geom_boxplot(alpha = 0.7, outlier.shape = NA) +
   geom_jitter(width = 0.15, size = 2, alpha = 0.8) +
   facet_wrap(~ Gene, scales = "free_y") +
-  labs(title = "Top 3 DEGs Normalized Expression Across Conditions",
+  labs(title = "Selected glucocorticoid-responsive genes",
        x = "Condition", y = "VST Normalized Expression") +
   theme_minimal() +
   theme(axis.text.x = element_text(angle = 25, hjust = 1), legend.position = "none")
 ```
+
+The model `~ condition` tests how dexamethasone changes average gene
+expression in human airway smooth muscle cells compared to untreated
+controls, treating donors as independent replicates without adjusting
+for baseline patient differences. The design omits `donor` because the
+assignment requires it; a paired design would likely give more power.
+
+* Criteria & counts: DEGs were selected using `padj < 0.05`
+  (Benjamini–Hochberg FDR to limit false positives) and `|log2FC| > 1`
+  (≥2-fold change for biological relevance), giving 884 DEGs (476
+  upregulated, 408 downregulated).
+* Log2FC distribution: Centered around 0 (median -0.01, range
+  -5.77 to 9.81), showing that most genes stay unchanged while a
+  specific subset responds strongly to dexamethasone.
+* Notable genes: The heatmap shows the top 30 DEGs by `padj`. The
+  top hit by `padj` is `SPARCL1` (log2FC 4.64, ECM remodeling). The
+  boxplots show three glucocorticoid-responsive genes (Himes et al.):
+  - `DUSP1` (log2FC 2.96): MAPK phosphatase, anti-inflammatory
+    effect of glucocorticoids.
+  - `PER1` (log2FC 3.21): circadian clock gene, a classic
+    glucocorticoid-induced gene.
+  - `FKBP5` (log2FC `r round(deg_dexamethasone$log2FoldChange[deg_dexamethasone$symbol == "FKBP5"], 2)`):
+    glucocorticoid receptor co-chaperone, part of the negative feedback loop.
+* Plots: The volcano plot shows a balanced response (476 up, 408 down); the
+  heatmap separates treated and control samples cleanly; and the
+  boxplots confirm consistent induction of `DUSP1`, `PER1`, and
+  `FKBP5` across all 4 donors.
+* Limitations: Leaving `donor` out of the model keeps baseline
+  patient variation in the residual error (reducing statistical
+  power), and the sample size is small ($n = 4$ per group).
 
 ## 3. Functional Enrichment Analysis using GO and MSigDB Hallmark Gene Sets 
 
@@ -415,6 +479,30 @@ if (nrow(as.data.frame(gsea_res)) > 0) {
   print(gseaplot2(gsea_res, geneSetID = 1:n_top, title = "Top Enriched MSigDB Hallmark Gene Sets"))
 }
 ```
+
+* ORA (GO BP): Used the 738 Entrez-mapped DEGs (`padj < 0.05`,
+  `|log2FC| > 1`) with all DESeq2-tested genes as the background. The
+  dotplot and barplot show enrichment mainly in angiogenesis,
+  regulation of system processes, and extracellular structure
+  organization.
+* Up vs Down ORA: Upregulated genes are enriched for
+  extracellular matrix organization and glucocorticoid response, while
+  downregulated genes are enriched for axon development, cell
+  motility, and ion transport.
+* GSEA (Hallmark): Ranked all genes by the DESeq2 Wald statistic
+  (`stat`) because it combines both change direction and statistical
+  significance without needing a hard DEG cutoff. The dotplot shows
+  positive enrichment for `ADIPOGENESIS` (NES = 2.15) and
+  `TNFA_SIGNALING_VIA_NFKB` (NES = 1.91, driven by upregulated `NFKBIA`
+  (NF-κB inhibitor) and `DUSP1` (MAPK phosphatase)), and negative enrichment for
+  `E2F_TARGETS` and `INTERFERON_ALPHA_RESPONSE`. The `gseaplot2`
+  curves confirm that the top pathways (`ADIPOGENESIS`, `E2F_TARGETS`,
+  `TNFA_SIGNALING_VIA_NFKB`) have strong leading-edge gene clustering
+  at the ends of the ranked list.
+* ORA vs GSEA: Both pick up tissue/ECM remodeling and reduced cell
+  growth, but ORA mostly finds structural processes driven by big
+  fold-change genes, while GSEA catches smaller, coordinated changes
+  across metabolic (ADIPOGENESIS) and cell-cycle (E2F_TARGETS) pathways.
 
 ```{r export-results}
 write.csv(deg_dexamethasone, "DEG_dexamethasone_vs_control.csv", row.names = FALSE)
