@@ -13,6 +13,23 @@ head(provided_counts[, 1:6])
 head(meta_16)
 ```
 
+```{r clean-provided}
+
+library(org.Hs.eg.db)
+
+raw_ids <- as.character(provided_counts[[1]])
+ensembl_ids <- mapIds(org.Hs.eg.db, keys = raw_ids,
+                      column = "ENSEMBL", keytype = "ENTREZID", multiVals = "first")
+
+prov_tmp <- provided_counts[!is.na(ensembl_ids), -1]
+prov_tmp$ensembl_id <- ensembl_ids[!is.na(ensembl_ids)]
+prov_clean <- aggregate(. ~ ensembl_id, data = prov_tmp, FUN = sum)
+
+dim(prov_clean)
+
+```
+
+
 ```{r load-featurecounts}
 fc_raw <- read.delim("../../3ND/results/06_counts/gene_counts.txt",
                      comment.char = "#", check.names = FALSE)
@@ -206,4 +223,38 @@ dds_16 <- DESeqDataSetFromMatrix(countData = counts_16,
 dds16 <- dds_16[rowSums(counts(dds_16)) >= 10, ]
 resultsNames(dds16)
 
+```
+
+```{r deg-results}
+res_albuterol <- results(dds_16, name = "condition_Albuterol_vs_Control")
+res_dexamethasone <- results(dds_16, name = "condition_Dexamethasone_vs_Control")
+res_both <- results(dds_16, name = "condition_Albuterol_Dexamethasone_vs_Control")
+
+prepare_deg_df <- function(res_object) {
+  deg_df <- as.data.frame(res_object)
+  deg_df$ensembl_id <- rownames(deg_df)
+  deg_df$symbol <- mapIds(org.Hs.eg.db, keys = deg_df$ensembl_id,
+                          column = "SYMBOL", keytype = "ENSEMBL", multiVals = "first")
+  deg_df[order(deg_df$padj), ]
+}
+
+deg_albuterol <- prepare_deg_df(res_albuterol)
+deg_dexamethasone <- prepare_deg_df(res_dexamethasone)
+deg_both <- prepare_deg_df(res_both)
+
+deg_summary <- data.frame(
+  Comparison = c("Albuterol vs Control", "Dexamethasone vs Control", "Both vs Control"),
+  Total_DEGs = c(sum(deg_albuterol$padj < 0.05, na.rm = TRUE),
+                 sum(deg_dexamethasone$padj < 0.05, na.rm = TRUE),
+                 sum(deg_both$padj < 0.05, na.rm = TRUE)),
+  Upregulated = c(sum(deg_albuterol$log2FoldChange > 0 & deg_albuterol$padj < 0.05, na.rm = TRUE),
+                  sum(deg_dexamethasone$log2FoldChange > 0 & deg_dexamethasone$padj < 0.05, na.rm = TRUE),
+                  sum(deg_both$log2FoldChange > 0 & deg_both$padj < 0.05, na.rm = TRUE)),
+  Downregulated = c(sum(deg_albuterol$log2FoldChange < 0 & deg_albuterol$padj < 0.05, na.rm = TRUE),
+                    sum(deg_dexamethasone$log2FoldChange < 0 & deg_dexamethasone$padj < 0.05, na.rm = TRUE),
+                    sum(deg_both$log2FoldChange < 0 & deg_both$padj < 0.05, na.rm = TRUE))
+)
+deg_summary
+
+head(deg_dexamethasone[, c("ensembl_id", "symbol", "log2FoldChange", "padj")], 10)
 ```
