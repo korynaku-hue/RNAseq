@@ -340,3 +340,10 @@ head(as.data.frame(ego_bp)[, c("ID", "Description", "GeneRatio", "p.adjust")], 8
 head(as.data.frame(ekegg)[, c("ID", "Description", "GeneRatio", "p.adjust")], 8)
 
 ```
+
+```{r enrichment-plots, fig.width=9, fig.height=6}
+
+dotplot(ego_bp, showCategory = 15, font.size = 10, title = "GO Biological Process (Dexamethasone DEGs)")
+dotplot(ekegg, showCategory = 15, font.size = 10, title = "KEGG Pathways (Dexamethasone DEGs)")
+
+```
