@@ -174,3 +174,17 @@ ggplot(pca_data, aes(x = PC1, y = PC2, color = donor, shape = method)) +
   theme_minimal()
 
 ```
+
+```{r correlation-heatmap, fig.width=9, fig.height=7}
+library(pheatmap)
+
+cor_mat <- cor(vst_mat, method = "pearson")
+
+ann_col <- meta_24[, c("method", "donor", "condition")]
+
+pheatmap(cor_mat,
+         annotation_col = ann_col,
+         show_colnames = FALSE,
+         main = "Sample-to-Sample Correlation")
+
+```
