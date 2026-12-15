@@ -308,5 +308,35 @@ pheatmap(matrix_top_30,
          show_colnames = FALSE,
          main = "Top 30 DEGs in Dexamethasone vs Control")
 
+```
+
+```{r enrichment-analysis}
+
+library(clusterProfiler)
+
+sign_genes <- deg_dexamethasone$ensembl_id[!is.na(deg_dexamethasone$padj) &
+                                                         deg_dexamethasone$padj < 0.05 &
+                                                         abs(deg_dexamethasone$log2FoldChange) > 1]
+
+sign_entrez <- na.omit(mapIds(org.Hs.eg.db, keys = sign_genes,
+                              column = "ENTREZID", keytype = "ENSEMBL", multiVals = "first"))
+bg_entrez <- na.omit(mapIds(org.Hs.eg.db, keys = deg_dexamethasone$ensembl_id,
+                          column = "ENTREZID", keytype = "ENSEMBL", multiVals = "first"))
+
+ego_bp <- enrichGO(gene = sign_entrez,
+                   universe = bg_entrez,
+                   OrgDb = org.Hs.eg.db,
+                   ont = "BP",
+                   pAdjustMethod = "BH",
+                   pvalueCutoff = 0.05,
+                   readable = TRUE)
+
+ekegg <- enrichKEGG(gene = sign_entrez,
+                  universe = bg_entrez,
+                  organism = "hsa",
+                  pvalueCutoff = 0.05)
+
+head(as.data.frame(ego_bp)[, c("ID", "Description", "GeneRatio", "p.adjust")], 8)
+head(as.data.frame(ekegg)[, c("ID", "Description", "GeneRatio", "p.adjust")], 8)
 
 ```
