@@ -4,6 +4,7 @@ output: html_document
 ---
 
 ```{r load-provided}
+
 provided_counts <- read.delim("../DEG_data_lung_V1.tsv", check.names = FALSE)
 meta_16 <- read.csv("samples_metadata.csv", stringsAsFactors = FALSE)
 
@@ -18,6 +19,7 @@ fc_raw <- read.delim("../../3ND/results/06_counts/gene_counts.txt",
 
 fc <- fc_raw[, c(1, 7:10)]
 colnames(fc) <- c("ensembl_id", gsub(".*/|\\.bam$", "", colnames(fc)[-1]))
+fc <- fc[!grepl("_PAR_Y$", fc$ensembl_id), ]
 fc$ensembl_id <- sub("\\..*", "", fc$ensembl_id)
 
 dim(fc)
@@ -25,15 +27,20 @@ head(fc)
 ```
 
 ```{r load-kallisto}
+
+library(tximport)
+
 srr_hw3 <- meta_16$srr[toupper(meta_16$in_hw3) == "TRUE"]
 kal_files <- file.path("../../3ND/results/07_kallisto", srr_hw3, "abundance.tsv")
 
-counts <- sapply(setNames(kal_files, srr_hw3), function(f) read.delim(f)$est_counts)
-
 ids <- read.delim(kal_files[1])$target_id
 genes <- sub("\\..*", "", sapply(strsplit(ids, "|", fixed = TRUE), `[`, 2))
+tx2gene <- data.frame(TXNAME = ids, GENEID = genes)
 
-kal <- as.data.frame(round(rowsum(counts, genes)))
+txi <- tximport(setNames(kal_files, srr_hw3), type = "kallisto",
+                tx2gene = tx2gene, countsFromAbundance = "lengthScaledTPM")
+
+kal <- as.data.frame(round(txi$counts))
 kal$ensembl_id <- rownames(kal)
 
 dim(kal)
