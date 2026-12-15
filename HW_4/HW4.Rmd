@@ -71,3 +71,25 @@ counts_24 <- merged_df[, -1]
 dim(counts_24)
 head(counts_24[, c("SRR1039512_provided", "SRR1039512_fc", "SRR1039512_kal")])
 ```
+
+```{r metadata-24}
+
+col_names <- colnames(counts_24)
+srr_vec <- sub("_.*", "", col_names)
+method_vec <- sub(".*_", "", col_names)
+
+idx <- match(srr_vec, meta_16$srr)
+meta_24 <- data.frame(
+  sample_method = col_names,
+  srr = srr_vec,
+  donor = meta_16$donor[idx],
+  condition = meta_16$condition[idx],
+  method = factor(method_vec, levels = c("provided", "fc", "kal")),
+  stringsAsFactors = FALSE
+)
+rownames(meta_24) <- meta_24$sample_method
+
+stopifnot(identical(rownames(meta_24), colnames(counts_24)))
+meta_24
+
+```
