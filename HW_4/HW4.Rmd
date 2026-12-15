@@ -47,3 +47,27 @@ kal$ensembl_id <- rownames(kal)
 dim(kal)
 head(kal)
 ```
+
+```{r merge-counts}
+
+prov_m <- prov_clean
+idx_p <- which(colnames(prov_m) == "ensembl_id")
+colnames(prov_m)[-idx_p] <- paste0(colnames(prov_m)[-idx_p], "_provided")
+
+fc_m <- fc
+idx_f <- which(colnames(fc_m) == "ensembl_id")
+colnames(fc_m)[-idx_f] <- paste0(colnames(fc_m)[-idx_f], "_fc")
+
+kal_m <- kal
+idx_k <- which(colnames(kal_m) == "ensembl_id")
+colnames(kal_m)[-idx_k] <- paste0(colnames(kal_m)[-idx_k], "_kal")
+
+merged_df <- Reduce(function(x, y) merge(x, y, by = "ensembl_id"),
+                    list(prov_m, fc_m, kal_m))
+
+rownames(merged_df) <- merged_df$ensembl_id
+counts_24 <- merged_df[, -1]
+
+dim(counts_24)
+head(counts_24[, c("SRR1039512_provided", "SRR1039512_fc", "SRR1039512_kal")])
+```
