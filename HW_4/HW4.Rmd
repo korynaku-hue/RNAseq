@@ -235,7 +235,7 @@ meta_16_deg$donor <- factor(meta_16_deg$donor)
 
 dds_16 <- DESeqDataSetFromMatrix(countData = counts_16,
                                  colData = meta_16_deg,
-                                 design = ~ donor + condition)
+                                 design = ~ condition)
 
 dds_16 <- dds_16[rowSums(counts(dds_16)) >= 10, ]
 dds_16 <- DESeq(dds_16)
@@ -244,9 +244,7 @@ resultsNames(dds_16)
 ```
 
 ```{r deg-results}
-res_albuterol <- results(dds_16, name = paste0("condition_", "Albuterol_vs_", ref_group))
 res_dexamethasone <- results(dds_16, name = paste0("condition_", main_treatment, "_vs_", ref_group))
-res_both <- results(dds_16, name = paste0("condition_", "Albuterol_", main_treatment, "_vs_", ref_group))
 
 prepare_deg_df <- function(res_object) {
   deg_df <- as.data.frame(res_object)
@@ -256,35 +254,23 @@ prepare_deg_df <- function(res_object) {
   deg_df[order(deg_df$padj), ]
 }
 
-deg_albuterol <- prepare_deg_df(res_albuterol)
 deg_dexamethasone <- prepare_deg_df(res_dexamethasone)
-deg_both <- prepare_deg_df(res_both)
 
 deg_summary <- data.frame(
-  Comparison = c("Albuterol vs Control", "Dexamethasone vs Control", "Both vs Control"),
-  Total_DEGs = c(sum(deg_albuterol$padj < padj_cutoff, na.rm = TRUE),
-                 sum(deg_dexamethasone$padj < padj_cutoff, na.rm = TRUE),
-                 sum(deg_both$padj < padj_cutoff, na.rm = TRUE)),
-  Upregulated = c(sum(deg_albuterol$log2FoldChange > 0 & deg_albuterol$padj < padj_cutoff, na.rm = TRUE),
-                  sum(deg_dexamethasone$log2FoldChange > 0 & deg_dexamethasone$padj < padj_cutoff, na.rm = TRUE),
-                  sum(deg_both$log2FoldChange > 0 & deg_both$padj < padj_cutoff, na.rm = TRUE)),
-  Downregulated = c(sum(deg_albuterol$log2FoldChange < 0 & deg_albuterol$padj < padj_cutoff, na.rm = TRUE),
-                    sum(deg_dexamethasone$log2FoldChange < 0 & deg_dexamethasone$padj < padj_cutoff, na.rm = TRUE),
-                    sum(deg_both$log2FoldChange < 0 & deg_both$padj < padj_cutoff, na.rm = TRUE))
+  Comparison = c("Dexamethasone vs Control"),
+  Total_DEGs = c(sum(deg_dexamethasone$padj < padj_cutoff & abs(deg_dexamethasone$log2FoldChange) > lfc_cutoff, na.rm = TRUE)),
+  Upregulated = c(sum(deg_dexamethasone$log2FoldChange > lfc_cutoff & deg_dexamethasone$padj < padj_cutoff, na.rm = TRUE)),
+  Downregulated = c(sum(deg_dexamethasone$log2FoldChange < -lfc_cutoff & deg_dexamethasone$padj < padj_cutoff, na.rm = TRUE))
 )
 deg_summary
+summary(deg_dexamethasone$log2FoldChange)
 
 head(deg_dexamethasone[, c("ensembl_id", "symbol", "log2FoldChange", "padj")], 10)
 ```
 
 ```{r volcano-plot, fig.width=8, fig.height=6}
 
-deg_albuterol$Comparison <- "Albuterol vs Control"
-deg_dexamethasone$Comparison <- "Dexamethasone vs Control"
-deg_both$Comparison <- "Albuterol + Dexamethasone vs Control"
-
-volcano_df <- rbind(deg_albuterol, deg_dexamethasone, deg_both)
-volcano_df <- volcano_df[!is.na(volcano_df$padj), ]
+volcano_df <- deg_dexamethasone[!is.na(deg_dexamethasone$padj), ]
 
 up_label <- paste0("Up (padj < ", padj_cutoff, " & log2FC > ", lfc_cutoff, ")")
 down_label <- paste0("Down (padj < ", padj_cutoff, " & log2FC < -", lfc_cutoff, ")")
@@ -293,18 +279,13 @@ volcano_df$Direction <- "Not Significant"
 volcano_df$Direction[volcano_df$padj < padj_cutoff & volcano_df$log2FoldChange > lfc_cutoff] <- up_label
 volcano_df$Direction[volcano_df$padj < padj_cutoff & volcano_df$log2FoldChange < -lfc_cutoff] <- down_label
 
-volcano_df$Comparison <- factor(volcano_df$Comparison,
-                                levels = c("Albuterol vs Control", "Dexamethasone vs Control",
-                                            "Albuterol + Dexamethasone vs Control"))
-
 ggplot(volcano_df, aes(x = log2FoldChange, y = -log10(padj), color = Direction)) +
   geom_point(alpha = 0.5, size = 1.5) +
-  facet_wrap(~ Comparison) +
   scale_color_manual(values = setNames(c("#2b8cbe", "grey75", "#e34a33"),
                                         c(down_label, "Not Significant", up_label))) +
   geom_vline(xintercept = c(-lfc_cutoff, lfc_cutoff), linetype = "dashed", color = "grey40") +
   geom_hline(yintercept = -log10(padj_cutoff), linetype = "dashed", color = "grey40") +
-  labs(title = "Volcano Plots of Differential Expression accross Treatments",
+  labs(title = "Volcano Plot: Dexamethasone vs Control",
        x = "Log2 Fold Change", y = "-Log10 Adjusted P-value") +
   theme_minimal() +
   theme(legend.position = "bottom")
@@ -434,8 +415,18 @@ gsea_res <- GSEA(geneList = gene_list,
 head(as.data.frame(gsea_res)[, c("ID", "NES", "p.adjust")], 8)
 
 if (nrow(as.data.frame(gsea_res)) > 0) {
-  print(dotplot(gsea_res, showCategory = 15, font.size = 10, title = "GSEA MSigDB Hallmark Pathways"))
+  print(dotplot(gsea_res, showCategory = 10, split = ".sign", font.size = 10) + facet_grid(. ~ .sign) +
+        labs(title = "GSEA MSigDB Hallmark Pathways"))  
   n_top <- min(3, nrow(as.data.frame(gsea_res)))
   print(gseaplot2(gsea_res, geneSetID = 1:n_top, title = "Top Enriched MSigDB Hallmark Gene Sets"))
 }
+```
+
+```{r export-results}
+write.csv(deg_dexamethasone, "DEG_dexamethasone_vs_control.csv", row.names = FALSE)
+write.csv(as.data.frame(ego_bp), "ORA_GO_BP_all.csv", row.names = FALSE)
+write.csv(as.data.frame(ego_up), "ORA_GO_BP_upregulated.csv", row.names = FALSE)
+write.csv(as.data.frame(ego_down), "ORA_GO_BP_downregulated.csv", row.names = FALSE)
+write.csv(as.data.frame(ekegg), "ORA_KEGG_all.csv", row.names = FALSE)
+write.csv(as.data.frame(gsea_res), "GSEA_Hallmark.csv", row.names = FALSE)
 ```
