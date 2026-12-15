@@ -327,6 +327,26 @@ pheatmap(matrix_top_30,
          main = "Top 30 DEGs in Dexamethasone vs Control")
 
 ```
+```{r gene-expression-boxplot, fig.width=9, fig.height=4}
+top3_df <- head(deg_dexamethasone[!is.na(deg_dexamethasone$symbol), ], 3)
+expr_sub <- vst_mat[top3_df$ensembl_id, rownames(meta_16_deg), drop = FALSE]
+rownames(expr_sub) <- top3_df$symbol
+
+gene_plot_df <- data.frame(
+  Gene = rep(rownames(expr_sub), times = ncol(expr_sub)),
+  Condition = rep(meta_16_deg$condition, each = nrow(expr_sub)),
+  Expression = as.vector(expr_sub)
+)
+
+ggplot(gene_plot_df, aes(x = Condition, y = Expression, fill = Condition)) +
+  geom_boxplot(alpha = 0.7, outlier.shape = NA) +
+  geom_jitter(width = 0.15, size = 2, alpha = 0.8) +
+  facet_wrap(~ Gene, scales = "free_y") +
+  labs(title = "Top 3 DEGs Normalized Expression Across Conditions",
+       x = "Condition", y = "VST Normalized Expression") +
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 25, hjust = 1), legend.position = "none")
+```
 
 ## 3. Functional Enrichment Analysis using GO and KEGG
 
@@ -364,6 +384,57 @@ head(as.data.frame(ekegg)[, c("ID", "Description", "GeneRatio", "p.adjust")], 8)
 ```{r enrichment-plots, fig.width=9, fig.height=6}
 
 dotplot(ego_bp, showCategory = 15, font.size = 10, title = "GO Biological Process (Dexamethasone DEGs)")
+barplot(ego_bp, showCategory = 15, font.size = 10, title = "GO Biological Process - Barplot (Dexamethasone DEGs)")
 dotplot(ekegg, showCategory = 15, font.size = 10, title = "KEGG Pathways (Dexamethasone DEGs)")
 
+```
+
+```{r ora-up-down, fig.width=9, fig.height=6}
+up_genes <- deg_dexamethasone$ensembl_id[!is.na(deg_dexamethasone$padj) &
+                                         deg_dexamethasone$padj < padj_cutoff &
+                                         deg_dexamethasone$log2FoldChange > lfc_cutoff]
+down_genes <- deg_dexamethasone$ensembl_id[!is.na(deg_dexamethasone$padj) &
+                                           deg_dexamethasone$padj < padj_cutoff &
+                                           deg_dexamethasone$log2FoldChange < -lfc_cutoff]
+
+up_entrez <- na.omit(mapIds(org.Hs.eg.db, keys = up_genes,
+                            column = "ENTREZID", keytype = "ENSEMBL", multiVals = "first"))
+down_entrez <- na.omit(mapIds(org.Hs.eg.db, keys = down_genes,
+                              column = "ENTREZID", keytype = "ENSEMBL", multiVals = "first"))
+
+ego_up <- enrichGO(gene = up_entrez, universe = bg_entrez, OrgDb = org.Hs.eg.db,
+                   ont = "BP", pAdjustMethod = "BH", pvalueCutoff = padj_cutoff, readable = TRUE)
+ego_down <- enrichGO(gene = down_entrez, universe = bg_entrez, OrgDb = org.Hs.eg.db,
+                     ont = "BP", pAdjustMethod = "BH", pvalueCutoff = padj_cutoff, readable = TRUE)
+
+if (nrow(as.data.frame(ego_up)) > 0) {
+  print(dotplot(ego_up, showCategory = 12, font.size = 10, title = "GO BP - Upregulated DEGs"))
+}
+if (nrow(as.data.frame(ego_down)) > 0) {
+  print(dotplot(ego_down, showCategory = 12, font.size = 10, title = "GO BP - Downregulated DEGs"))
+}
+
+```{r gsea-hallmark, fig.width=9, fig.height=6}
+library(msigdbr)
+library(enrichplot)
+
+gsea_df <- deg_dexamethasone[!is.na(deg_dexamethasone$symbol) & !is.na(deg_dexamethasone$stat), ]
+gsea_df <- gsea_df[order(abs(gsea_df$stat), decreasing = TRUE), ]
+gsea_df <- gsea_df[!duplicated(gsea_df$symbol), ]
+
+gene_list <- sort(setNames(gsea_df$stat, gsea_df$symbol), decreasing = TRUE)
+hallmark_t2g <- msigdbr(species = "Homo sapiens", category = "H")[, c("gs_name", "gene_symbol")]
+
+gsea_res <- GSEA(geneList = gene_list,
+                 TERM2GENE = hallmark_t2g,
+                 pvalueCutoff = padj_cutoff,
+                 verbose = FALSE)
+
+head(as.data.frame(gsea_res)[, c("ID", "NES", "p.adjust")], 8)
+
+if (nrow(as.data.frame(gsea_res)) > 0) {
+  print(dotplot(gsea_res, showCategory = 15, font.size = 10, title = "GSEA MSigDB Hallmark Pathways"))
+  n_top <- min(3, nrow(as.data.frame(gsea_res)))
+  print(gseaplot2(gsea_res, geneSetID = 1:n_top, title = "Top Enriched MSigDB Hallmark Gene Sets"))
+}
 ```
